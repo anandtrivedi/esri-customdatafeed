@@ -4,7 +4,7 @@
 
 **Project home: <https://github.com/anandtrivedi/esri-customdatafeed>.** The latest version, releases and issues are
 there. A copy is published with the Databricks blog post in
-[databricks-solutions/databricks-blogposts](https://github.com/databricks-solutions/databricks-blogposts/tree/main/2026-12-esri-custom-data-feed);
+[databricks-solutions/databricks-blogposts](https://github.com/databricks-solutions/databricks-blogposts/tree/main/2026-11-esri-custom-data-feed);
 that copy is updated from the project home.
 
 > **Databricks support doesn't cover this project.** It is provided as-is and is not an official Databricks

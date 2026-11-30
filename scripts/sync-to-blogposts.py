@@ -170,7 +170,7 @@ def main():
     if run('git', 'status', '--porcelain', cwd=clone):
         sys.exit(f'{clone} has uncommitted changes; commit or stash them first')
 
-    branch = f'sync/{folder}'
+    branch = cfg.get('branch') or f'sync/{folder}'  # "branch" keeps an open PR's branch after a rename
     run('git', 'fetch', '-q', 'upstream', 'main', cwd=clone)
     run('git', 'checkout', '-q', '-B', branch, 'upstream/main', cwd=clone)
     target = clone / folder

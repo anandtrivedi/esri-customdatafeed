@@ -1,5 +1,6 @@
 {
-  "folder": "2026-12-esri-custom-data-feed",
+  "folder": "2026-11-esri-custom-data-feed",
+  "branch": "sync/2026-12-esri-custom-data-feed",
   "source_repo": "anandtrivedi/esri-customdatafeed",
   "fork": "anandtrivedi/databricks-blogposts",
   "blogposts_clone": "../databricks-blogposts",
