@@ -58,6 +58,7 @@ Thumbs.db
 !config/*.json
 !**/package*.json
 !**/*.json.example
+!.blogpost-sync.json
 !**/cdconfig.json
 
 # Databricks credentials

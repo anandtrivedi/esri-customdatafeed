@@ -559,6 +559,7 @@ describe("model", () => {
       query,
       params: {
         lakebaseHost: "lakebase.example.com",
+        editingEnabled: "true",
         lakebaseDatabase: "testdb",
         lakebaseTable: "cell_towers",
         geometryColumn: "geometry",
@@ -647,6 +648,7 @@ describe("model", () => {
       query: { f: "json" },
       params: {
         lakebaseHost: "lakebase.example.com",
+        editingEnabled: "true",
         lakebaseDatabase: "testdb",
         lakebaseTable: "cell_towers",
         geometryColumn: "geometry",
@@ -680,7 +682,7 @@ describe("model", () => {
   describe("full-codebase review fixes", () => {
     const lb = (extra = {}, query = { f: "json" }) => ({
       query,
-      params: { lakebaseHost: "lakebase.example.com", lakebaseDatabase: "testdb", lakebaseTable: "cell_towers", geometryColumn: "geometry", idField: "id", ...extra },
+      params: { lakebaseHost: "lakebase.example.com", lakebaseDatabase: "testdb", lakebaseTable: "cell_towers", geometryColumn: "geometry", idField: "id", editingEnabled: "true", ...extra },
       ip: "127.0.0.1",
     });
 
@@ -862,17 +864,25 @@ describe("model", () => {
       expect(r.deleteResults.every((x) => x.success)).to.equal(true);
     });
 
-    it("a service published with editingEnabled=false refuses edits", async () => {
-      let err;
-      try { await new Model().editData(lb({ editingEnabled: "false" }), { deletes: [1] }); } catch (e) { err = e; }
-      expect(err, "should refuse").to.exist;
-      expect(err.message).to.include("not enabled");
-      expect(lakebaseQueryLog).to.have.lengthOf(0);
-      // unset (older services) stays editable
-      lakebaseQueryResult = { rows: [{ id: 1 }] };
-      const ok = await new Model().editData(lb(), { deletes: [1] });
-      expect(ok.deleteResults[0].success).to.equal(true);
-    });
+    // Editing is opt-in: the publish form says "Enter - for read-only", and '-' normalizes to unset, so unset must refuse.
+    for (const value of ["false", undefined, "-", "", "none", "yes"]) {
+      it(`a service published with editingEnabled=${JSON.stringify(value)} refuses edits`, async () => {
+        let err;
+        try { await new Model().editData(lb({ editingEnabled: value }), { deletes: [1] }); } catch (e) { err = e; }
+        expect(err, "should refuse").to.exist;
+        expect(err.code).to.equal(400);
+        expect(err.message).to.include("not enabled");
+        expect(lakebaseQueryLog).to.have.lengthOf(0);
+      });
+    }
+
+    for (const value of ["true", " TRUE ", true]) {
+      it(`a service published with editingEnabled=${JSON.stringify(value)} accepts edits`, async () => {
+        lakebaseQueryResult = { rows: [{ id: 1 }] };
+        const ok = await new Model().editData(lb({ editingEnabled: value }), { deletes: [1] });
+        expect(ok.deleteResults[0].success).to.equal(true);
+      });
+    }
 
     it("an INSERT whose new id is above 2^53 - 1 is undone (exact id) and reported, not returned as a rounded id", async () => {
       lakebaseQueryResult = [{ rows: [{ id: "9007199254740993" }], rowCount: 1 }, { rows: [], rowCount: 1 }];
@@ -884,9 +894,9 @@ describe("model", () => {
       expect(undo.params).to.deep.equal(["9007199254740993"]); // the exact id, as text — not a rounded number
     });
 
-    it("a read-only service (editingEnabled=false) advertises no edit templates or editable fields", (done) => {
+    for (const value of ["false", "-"]) it(`a read-only service (editingEnabled=${value}) advertises no edit templates or editable fields`, (done) => {
       lakebaseQueryResult = { rows: [{ id: 1, name: "a", geometry: '{"type":"Point","coordinates":[-77,38]}' }] };
-      new Model().getData(lb({ editingEnabled: "false" }), (err, fc) => {
+      new Model().getData(lb({ editingEnabled: value }), (err, fc) => {
         try {
           expect(err).to.be.null;
           expect(fc.metadata).to.not.have.property("templates");
@@ -989,6 +999,7 @@ describe("model", () => {
         query: {},
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
         },
@@ -1037,6 +1048,7 @@ describe("model", () => {
         query: { f: "json" },
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebasePort: "5432",
           lakebaseDatabase: "testdb",
           lakebaseSchema: "public",
@@ -1078,6 +1090,7 @@ describe("model", () => {
         query: {},
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
         },
@@ -1100,6 +1113,7 @@ describe("model", () => {
         query: { returnCountOnly: "true" },
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
         },
@@ -1119,6 +1133,7 @@ describe("model", () => {
         query: {},
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           // lakebaseTable missing
         },
@@ -1138,6 +1153,7 @@ describe("model", () => {
         query: {},
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseTable: "cell_towers",
           // lakebaseDatabase missing
         },
@@ -1157,6 +1173,7 @@ describe("model", () => {
         query: {},
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
           geometryColumn: "geom; DROP TABLE--",
@@ -1222,7 +1239,7 @@ describe("model", () => {
     describe("date columns (v1.2.4)", () => {
       const req = () => ({
         params: { lakebaseHost: "lb.example.com", lakebaseDatabase: "db", lakebaseTable: "contacts",
-          lakebaseSchema: "ais", geometryColumn: "geom", idField: "objectid" },
+          lakebaseSchema: "ais", geometryColumn: "geom", idField: "objectid", editingEnabled: "true" },
         ip: "127.0.0.1",
       });
 
@@ -1281,6 +1298,7 @@ describe("model", () => {
       const req = {
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
           lakebaseSchema: "public",
@@ -1315,6 +1333,7 @@ describe("model", () => {
       const req = {
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
           lakebaseSchema: "public",
@@ -1347,6 +1366,7 @@ describe("model", () => {
       const req = {
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
           lakebaseSchema: "public",
@@ -1372,6 +1392,7 @@ describe("model", () => {
     const deleteReq = () => ({
       params: {
         lakebaseHost: "lakebase.example.com",
+        editingEnabled: "true",
         lakebaseDatabase: "testdb",
         lakebaseTable: "cell_towers",
         lakebaseSchema: "public",
@@ -1456,6 +1477,7 @@ describe("model", () => {
       const req = {
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
           lakebaseSchema: "public",
@@ -1507,6 +1529,7 @@ describe("model", () => {
       const req = {
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           geometryColumn: "geometry",
           idField: "id",
@@ -1528,6 +1551,7 @@ describe("model", () => {
       const req = {
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseTable: "cell_towers",
           geometryColumn: "geometry",
           idField: "id",
@@ -1549,6 +1573,7 @@ describe("model", () => {
       const req = {
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
           geometryColumn: "geom; DROP TABLE--",
@@ -1573,6 +1598,7 @@ describe("model", () => {
       const req = {
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
           lakebaseSchema: "public",
@@ -1604,6 +1630,7 @@ describe("model", () => {
       const req = {
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
           lakebaseSchema: "public",
@@ -1634,6 +1661,7 @@ describe("model", () => {
       const req = {
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
           lakebaseSchema: "public",
@@ -1673,6 +1701,7 @@ describe("model", () => {
       const req = {
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
           lakebaseSchema: "public",
@@ -1701,6 +1730,7 @@ describe("model", () => {
       const req = {
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
           lakebaseSchema: "public",
@@ -1745,6 +1775,7 @@ describe("model", () => {
       const req = {
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
           lakebaseSchema: "public",
@@ -1768,6 +1799,7 @@ describe("model", () => {
       const req = {
         params: {
           lakebaseHost: "lakebase.example.com",
+          editingEnabled: "true",
           lakebaseDatabase: "testdb",
           lakebaseTable: "cell_towers",
           lakebaseSchema: "public",

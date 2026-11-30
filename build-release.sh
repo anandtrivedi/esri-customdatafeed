@@ -141,6 +141,8 @@ if ! ( cd "$NODEJS_DIR" && zip -qr "$CDPK_PATH" \
       -x '.env' '.env.*' 'test/*' '*.md' 'src/databricks-config.json' ); then
   echo "!! zip failed."; exit 1
 fi
+# The release carries its license and third-party notice, at the top level next to cdconfig.json.
+zip -qj "$CDPK_PATH" "$SCRIPT_DIR/LICENSE" "$SCRIPT_DIR/NOTICE" || { echo "!! adding LICENSE and NOTICE failed."; exit 1; }
 [ -f "$CDPK_PATH" ] || { echo "!! expected $CDPK_PATH but it wasn't created."; exit 1; }
 
 # --- checksum ---------------------------------------------------------------------------------

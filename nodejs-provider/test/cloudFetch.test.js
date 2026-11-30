@@ -3,7 +3,7 @@ const proxyquire = require("proxyquire").noCallThru().noPreserveCache();
 
 // CloudFetch must be off on every statement unless DATABRICKS_USE_CLOUDFETCH says otherwise. With it on, a host that
 // can't reach the workspace's storage gets a 403 per download, and @databricks/sql 1.12.0 leaves the concurrent
-// downloads it didn't await to reject unhandled, which exits the whole CDF process (testing/repro-cloudfetch-unhandled.js).
+// downloads it didn't await to reject unhandled, which exits the whole CDF process (testing/repro-cloudfetch-unhandled.js in the project home).
 
 let calls = [];
 const point = '{"type":"Point","coordinates":[-77,38]}';

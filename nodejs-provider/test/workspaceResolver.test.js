@@ -304,8 +304,8 @@ host = a.example.com
       'DATABRICKS_POOL_MAX=10            # plain env vars above the first section',
       'LAKEBASE_PASSWORD=not-a-profile',
       '',
-      '[DOD_FE]',
-      'host          = https://dod-fe.example.com/',
+      '[NORTH]',
+      'host          = https://north.example.com/',
       'client_id     = id-d',
       'client_secret = secret-d',
       '',
@@ -318,8 +318,8 @@ host = a.example.com
 
     it('resolves several workspaces from .env sections', () => {
       writeEnv(ENV_TEXT);
-      expect(resolver.resolveWorkspace('DOD_FE')).to.deep.equal({
-        workspaceAlias: 'DOD_FE', hostname: 'dod-fe.example.com', authType: 'oauth-m2m', clientId: 'id-d', clientSecret: 'secret-d',
+      expect(resolver.resolveWorkspace('NORTH')).to.deep.equal({
+        workspaceAlias: 'NORTH', hostname: 'north.example.com', authType: 'oauth-m2m', clientId: 'id-d', clientSecret: 'secret-d',
       });
       expect(resolver.resolveWorkspace('WEST')).to.deep.equal({
         workspaceAlias: 'WEST', hostname: 'west.example.com', authType: 'pat', token: 'dapi-w',
@@ -340,7 +340,7 @@ host = a.example.com
       writeEnv(ENV_TEXT);
       writeConfig('[WEST]\nhost = file.example.com\ntoken = dapi-file\n');
       expect(resolver.resolveWorkspace('WEST')).to.include({ hostname: 'file.example.com', token: 'dapi-file' });
-      expect(resolver.resolveWorkspace('DOD_FE')).to.include({ hostname: 'dod-fe.example.com' }); // others still from .env
+      expect(resolver.resolveWorkspace('NORTH')).to.include({ hostname: 'north.example.com' }); // others still from .env
     });
 
     it('uses a [DEFAULT] section in the .env for services with no workspace', () => {
@@ -367,7 +367,7 @@ host = a.example.com
       const readme = fs.readFileSync(path.join(__dirname, '..', '..', 'README.md'), 'utf8');
       const block = readme.split('Full <code>.env</code> example')[1].split('```ini')[1].split('```')[0];
       writeEnv(block);
-      expect(resolver.resolveWorkspace('DOD_FE')).to.include({ authType: 'oauth-m2m' });
+      expect(resolver.resolveWorkspace('EAST')).to.include({ authType: 'oauth-m2m' });
       expect(resolver.resolveWorkspace('WEST')).to.include({ authType: 'pat' });
       expect(resolver.resolveWorkspace()).to.include({ authType: 'pat' }); // [DEFAULT]
     });
@@ -389,12 +389,12 @@ host = a.example.com
     });
 
     it('rejects a mistyped header instead of leaking or merging its keys', () => {
-      const text = '[DOD_FE]\nhost = d.example.com\ntoken = dapi-d\n\n[WEST] - prod\nhost = w.example.com\ntoken = dapi-SECRET\n';
+      const text = '[NORTH]\nhost = d.example.com\ntoken = dapi-d\n\n[WEST] - prod\nhost = w.example.com\ntoken = dapi-SECRET\n';
       // Above the mistyped header: no settings, so nothing (and certainly no token) reaches the env vars.
       expect(require('dotenv').parse(resolver.envVarsPart('POOL=3\n[WEST] - prod\ntoken = dapi-SECRET\n'))).to.deep.equal({ POOL: '3' });
       writeEnv(text);
       let err;
-      try { resolver.resolveWorkspace('DOD_FE'); } catch (e) { err = e; } // DOD_FE must not silently get WEST's token
+      try { resolver.resolveWorkspace('NORTH'); } catch (e) { err = e; } // NORTH must not silently get WEST's token
       expect(err && err.message).to.match(/Malformed section header on line 5 of .*\.env/);
       expect(err.code).to.equal(400);
     });
@@ -402,10 +402,10 @@ host = a.example.com
     it('rejects a header missing its opening bracket instead of merging or leaking (WEST] - prod)', () => {
       writeEnv('[EAST]\nhost = e.example.com\ntoken = dapi-east\n\nWEST] - prod\nhost = w.example.com\ntoken = dapi-SECRET\n');
       expect(() => resolver.resolveWorkspace('EAST')).to.throw(/Unrecognized line 5 of .*\.env/); // not silently WEST's token
-      const pre = 'POOL=3\nWEST] - prod\nhost = w.example.com\ntoken = dapi-SECRET\n\n[DOD_FE]\nhost = d\ntoken = t\n';
+      const pre = 'POOL=3\nWEST] - prod\nhost = w.example.com\ntoken = dapi-SECRET\n\n[NORTH]\nhost = d\ntoken = t\n';
       expect(require('dotenv').parse(resolver.envVarsPart(pre))).to.deep.equal({ POOL: '3' }); // stops at the stray line
       writeEnv(pre); // ...and the same line is reported, so the settings after it aren't dropped silently
-      expect(() => resolver.resolveWorkspace('DOD_FE')).to.throw(/Unrecognized line 2 of .*\.env/);
+      expect(() => resolver.resolveWorkspace('NORTH')).to.throw(/Unrecognized line 2 of .*\.env/);
     });
 
     it('strips quotes around section values (token = "dapi…" as people write in a .env)', () => {
@@ -453,7 +453,7 @@ host = a.example.com
       let msg = '';
       try { resolver.resolveWorkspace('EAST'); } catch (e) { msg = e.message; }
       expect(msg).to.match(/not found .* or in the provider's \.env/);
-      for (const name of ['DOD_FE', 'WEST', 'FILE_ONE']) expect(msg).to.include(name);
+      for (const name of ['NORTH', 'WEST', 'FILE_ONE']) expect(msg).to.include(name);
       expect(msg).to.not.include('dapi-w');
     });
   });
