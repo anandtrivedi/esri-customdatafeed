@@ -189,6 +189,13 @@ function cleanParam(value) {
   return PARAM_SENTINEL_RE.test(trimmed) ? undefined : trimmed;
 }
 
+// Editing is opt-in per service. cdconfig's provider-level editingEnabled turns editData on for EVERY service of this
+// provider, and the publish form tells publishers to enter '-' for read-only, which normalizeServiceParams turns into
+// unset. So only an explicit true allows edits (and advertises editable fields); unset, '-' and false don't.
+function editingAllowed(params) {
+  return String(params.editingEnabled ?? '').trim().toLowerCase() === 'true';
+}
+
 // Service parameters that may legitimately be "not applicable" for the chosen backend.
 const SERVICE_PARAM_KEYS = [
   'workspace', 'warehouseHttpPath', 'tableName', 'geometryColumn', 'idField',
@@ -1244,8 +1251,8 @@ class Model {
           geojson = translateToGeoJSON(rows, sourceConfig, { dropFalsyIds: !isMetadataRequest && runtimeRejectsFalsyIds() });
 
           const geometryType = this.inferGeometryType(rows, sourceConfig.geometryColumn);
-          // A service published read-only (editingEnabled=false) mustn't advertise editable fields or templates.
-          const editable = String(req.params.editingEnabled).trim().toLowerCase() !== 'false';
+          // Only a service published with editingEnabled=true advertises editable fields and templates.
+          const editable = editingAllowed(req.params);
           const fields = this.extractFields(rows, sourceConfig.geometryColumn, sourceConfig.idField, editable);
 
           geojson.metadata = {
@@ -1314,10 +1321,9 @@ class Model {
       if (!req.params.lakebaseHost) {
         throw new Error('Editing requires lakebaseHost service parameter');
       }
-      // cdconfig's provider-level editingEnabled turns editData on for EVERY service of this provider, so a service
-      // published read-only (editingEnabled=false) must refuse here. Unset stays editable (older services omit it).
-      if (String(req.params.editingEnabled).trim().toLowerCase() === 'false') {
-        const readOnly = new Error('Editing is not enabled for this service (editingEnabled=false)');
+      // Only editingEnabled=true allows edits (see editingAllowed).
+      if (!editingAllowed(req.params)) {
+        const readOnly = new Error('Editing is not enabled for this service. Set its editingEnabled parameter to true to allow edits.');
         readOnly.code = 400;
         throw readOnly;
       }

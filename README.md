@@ -512,7 +512,7 @@ Tuning (leave at defaults unless needed): `DATABRICKS_MAX_RECORD_COUNT`, `DATABR
 
 **Query (both backends):** `where`, `objectIds`, `geometry`+`spatialRel` (intersects/contains/within/crosses/overlaps/touches), `outFields`, `resultRecordCount`+`resultOffset`, `orderByFields`, `returnCountOnly`, `returnGeometry`. **Lakehouse also:** `returnDistinctValues`, `time` (needs `timeColumn`), and multiple geometry storage formats.
 
-**Editing (Lakebase only, `applyEdits`):** Add (auto-generated IDs), Update (by OBJECTID), Delete (per-row failure reporting). Set `rollbackOnFailure=true` to wrap all ops in one transaction. Requires `capabilities: "Query,Editing"` + `editingEnabled: "true"` at publish, and ArcGIS Server 12.0+.
+**Editing (Lakebase only, `applyEdits`):** Add (auto-generated IDs), Update (by OBJECTID), Delete (per-row failure reporting). Set `rollbackOnFailure=true` to wrap all ops in one transaction. Editing is opt-in per service: only `editingEnabled: "true"` allows it, and `-`, empty or `false` leave the service read-only. (Up to v1.2.4, a Lakebase service published with `-` or an empty value accepted edits; after upgrading, set `true` on the services that should stay editable.) Requires `capabilities: "Query,Editing"` + `editingEnabled: "true"` at publish, and ArcGIS Server 12.0+.
 
 ---
 
