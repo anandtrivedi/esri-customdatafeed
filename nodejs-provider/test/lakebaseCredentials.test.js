@@ -6,10 +6,10 @@ const proxyquire = require("proxyquire").noCallThru().noPreserveCache();
 // endpoints (/api/2.0/postgres/credentials). The Databricks REST API is faked through a stubbed `https` module
 // routed by "METHOD path", so every lookup path runs without a network.
 
-const HOST_PROV = "ep-bold-dawn-d2y7qlxp.database.us-east-1.cloud.databricks.com";
-const HOST_AUTO = "ep-tiny-bread-d235o0bh.database.us-east-1.cloud.databricks.com";
-const HOST_AUTO_POOLED = "ep-tiny-bread-d235o0bh-pooler.database.us-east-1.cloud.databricks.com";
-const EP_AUTO = "projects/trident-ais-lb/branches/production/endpoints/primary";
+const HOST_PROV = "ep-example-prov-a1b2c3d4.database.us-east-1.cloud.databricks.com";
+const HOST_AUTO = "ep-example-auto-e5f6a7b8.database.us-east-1.cloud.databricks.com";
+const HOST_AUTO_POOLED = "ep-example-auto-e5f6a7b8-pooler.database.us-east-1.cloud.databricks.com";
+const EP_AUTO = "projects/example-project/branches/production/endpoints/primary";
 
 let routes;   // "METHOD path" -> { status, body } | (reqBody) => { status, body }
 let calls;    // [{ method, path, body }]
@@ -61,8 +61,8 @@ const inFuture = (min) => new Date(Date.now() + min * 60000).toISOString();
 const provisionedInstances = ok({
   database_instances: [{ name: "spatial-sql-pg", read_write_dns: HOST_PROV, read_only_dns: "ro-" + HOST_PROV }],
 });
-const oneProject = ok({ projects: [{ name: "projects/trident-ais-lb" }] });
-const oneBranch = ok({ branches: [{ name: "projects/trident-ais-lb/branches/production" }] });
+const oneProject = ok({ projects: [{ name: "projects/example-project" }] });
+const oneBranch = ok({ branches: [{ name: "projects/example-project/branches/production" }] });
 const oneEndpoint = ok({
   endpoints: [{ name: EP_AUTO, status: { hosts: { host: HOST_AUTO, read_write_pooled_host: HOST_AUTO_POOLED } } }],
 });
@@ -71,14 +71,14 @@ function autoscalingRoutes(extra = {}) {
   return {
     "GET /api/2.0/database/instances": ok({ database_instances: [] }),
     "GET /api/2.0/postgres/projects": oneProject,
-    "GET /api/2.0/postgres/projects/trident-ais-lb/branches": oneBranch,
-    "GET /api/2.0/postgres/projects/trident-ais-lb/branches/production/endpoints": oneEndpoint,
+    "GET /api/2.0/postgres/projects/example-project/branches": oneBranch,
+    "GET /api/2.0/postgres/projects/example-project/branches/production/endpoints": oneEndpoint,
     "POST /api/2.0/postgres/credentials": (b) => ok({ token: `auto-token-for:${b.endpoint}`, expire_time: inFuture(60) }),
     ...extra,
   };
 }
 
-const ws = { workspaceAlias: "arclake", hostname: "my-workspace.cloud.databricks.com", authType: "pat", token: "t" };
+const ws = { workspaceAlias: "ws-pat", hostname: "my-workspace.cloud.databricks.com", authType: "pat", token: "t" };
 const cfg = (host, database = "databricks_postgres") => ({ host, port: 5432, database, workspaceConfig: ws });
 const pathsCalled = () => calls.map((c) => `${c.method} ${c.path}`);
 
@@ -275,7 +275,7 @@ describe("lakebasePool — credential minting (Provisioned + Autoscaling)", () =
 
   it("an unreadable project is skipped; the endpoint in a later project is still found", async () => {
     routes = autoscalingRoutes({
-      "GET /api/2.0/postgres/projects": ok({ projects: [{ name: "projects/locked" }, { name: "projects/trident-ais-lb" }] }),
+      "GET /api/2.0/postgres/projects": ok({ projects: [{ name: "projects/locked" }, { name: "projects/example-project" }] }),
       "GET /api/2.0/postgres/projects/locked/branches": { status: 403, body: { error_code: "PERMISSION_DENIED" } },
     });
     await LakebasePool.getLakebasePool(cfg(HOST_AUTO));
@@ -370,7 +370,7 @@ describe("lakebasePool — credential minting (Provisioned + Autoscaling)", () =
     routes = autoscalingRoutes({
       "POST /oidc/v1/token": ok({ access_token: "ws-token", expires_in: 3600 }),
     });
-    const m2m = { workspaceAlias: "arclake-sp", hostname: "my-workspace.cloud.databricks.com", authType: "oauth-m2m", clientId: "sp-client-id", clientSecret: "s" };
+    const m2m = { workspaceAlias: "ws-sp", hostname: "my-workspace.cloud.databricks.com", authType: "oauth-m2m", clientId: "sp-client-id", clientSecret: "s" };
     await LakebasePool.getLakebasePool({ host: HOST_AUTO, port: 5432, database: "databricks_postgres", workspaceConfig: m2m });
     expect(pools[0].user).to.equal("sp-client-id");
     expect(pools[0].password).to.equal(`auto-token-for:${EP_AUTO}`);
@@ -380,7 +380,7 @@ describe("lakebasePool — credential minting (Provisioned + Autoscaling)", () =
     routes = autoscalingRoutes({
       "POST /oidc/v1/token": ok({ access_token: "ws-token", expires_in: 3600 }),
     });
-    const m2m = { workspaceAlias: "arclake-sp", hostname: "my-workspace.cloud.databricks.com", authType: "oauth-m2m", clientId: "sp-client-id", clientSecret: "s" };
+    const m2m = { workspaceAlias: "ws-sp", hostname: "my-workspace.cloud.databricks.com", authType: "oauth-m2m", clientId: "sp-client-id", clientSecret: "s" };
     await LakebasePool.getLakebasePool({ host: HOST_AUTO, port: 5432, database: "databricks_postgres", workspaceConfig: m2m });
     const mints = calls.filter((c) => c.path === "/oidc/v1/token");
     expect(mints).to.have.lengthOf(1);

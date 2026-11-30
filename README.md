@@ -1,5 +1,25 @@
 # ArcGIS Custom Data Feed Provider for Databricks
 
+*Built by Anand Trivedi. Provided under the [Databricks License](LICENSE), which limits use to use with Databricks services.*
+
+**Project home: <https://github.com/anandtrivedi/esri-customdatafeed>.** The latest version, releases and issues are
+there. A copy is published with the Databricks blog post in
+[databricks-solutions/databricks-blogposts](https://github.com/databricks-solutions/databricks-blogposts/tree/main/2026-12-esri-custom-data-feed);
+that copy is updated from the project home.
+
+> **Databricks support doesn't cover this project.** It is provided as-is and is not an official Databricks
+> product. Test it in your own environment before relying on it. For bugs and questions, open a GitHub issue on the
+> project home; the maintainers answer on a best-effort basis. Report security issues as described in
+> [SECURITY.md](SECURITY.md).
+
+Many ArcGIS Enterprise sites keep their authoritative geospatial data in Databricks. Copying it into an enterprise
+geodatabase means extract jobs, layers that are hours or days old, and a second copy to secure. This provider lets
+ArcGIS Server read the Databricks tables in place: Map Viewer, ArcGIS Pro, Field Maps and the ArcGIS Maps SDK for
+JavaScript see an ordinary feature layer, filters and spatial queries run in Databricks, and edits made in ArcGIS
+are written to Lakebase. One copy of the data, under the Unity Catalog grants of the identity the provider runs as,
+serves both analytics and maps. It has been run against a table of 28 billion public NOAA AIS position reports
+(see [Preparing large tables](PREPARING-LARGE-TABLES.md)).
+
 A Node.js Custom Data Provider that publishes Databricks tables as live ArcGIS Server Feature Services. Register it once; each Feature Service picks its backend via service parameters. Two backends:
 
 | Backend | Engine | Best for | Capabilities |
@@ -16,7 +36,7 @@ A Node.js Custom Data Provider that publishes Databricks tables as live ArcGIS S
 ## Prerequisites
 
 - **ArcGIS Server 11.4 or later** (12.0+ for editing) with the **Custom Data Feeds runtime** installed. It's a separate install from My Esri.
-- **A Databricks SQL Warehouse** (Lakehouse tables) and/or a **Lakebase** database (fast maps, editing).
+- **A Databricks SQL Warehouse** (serverless recommended) for **Unity Catalog** tables, and/or a **Lakebase** database (fast maps, editing).
 - **A Databricks token or service principal** with access to your tables, and **outbound access** from ArcGIS Server to Databricks (HTTPS, plus port 5432 for Lakebase).
 
 <details>
@@ -73,8 +93,8 @@ Download the `.cdpk` for your ArcGIS Server from the [latest release](https://gi
 Create a text file named `.env` with your workspace's host and a token. The name in brackets is what you'll enter when publishing:
 
 ```ini
-[DOD_FE]
-host  = dod-fe.cloud.databricks.com
+[EAST]
+host  = east-workspace.cloud.databricks.com
 token = dapiXXXXXXXX
 ```
 
@@ -118,20 +138,20 @@ Single-line `KEY=value` settings go above the first section.
 DATABRICKS_POOL_MAX=20
 
 # Service principal (OAuth M2M), recommended for production
-[DOD_FE]
-host          = dod-fe.cloud.databricks.com
+[EAST]
+host          = east-workspace.cloud.databricks.com
 client_id     = <service-principal-client-id>
 client_secret = <service-principal-secret>
 scopes        = sql, postgres
 
 # Personal access token
 [WEST]
-host  = west.cloud.databricks.com
+host  = west-workspace.cloud.databricks.com
 token = dapiXXXXXXXX
 
 # Used by services published with "-" as the workspace
 [DEFAULT]
-host  = main.cloud.databricks.com
+host  = my-workspace.cloud.databricks.com
 token = dapiYYYYYYYY
 ```
 
@@ -171,7 +191,7 @@ In **ArcGIS Server Manager** (`https://<server>:6443/arcgis/manager`), go to **S
 
 > **Note:** published services are readable by anyone who can reach the server unless you restrict them; see [Hardening for Production](#hardening-for-production).
 
-Fill in the form, entering `-` in any field that doesn't apply. For **Workspace Profile**, enter the name in brackets from your `.env` (e.g. `DOD_FE`).
+Fill in the form, entering `-` in any field that doesn't apply. For **Workspace Profile**, enter the name in brackets from your `.env` (e.g. `EAST`).
 
 **In ArcGIS Server Manager:** **Services → Publish Service → From a registered custom data provider** → pick **databricks-geospatial-provider** → fill the form → **Next** → name → **Publish**.
 
@@ -186,7 +206,7 @@ Fill in the form, entering `-` in any field that doesn't apply. For **Workspace 
 
 | # | Field | Lakehouse service | Lakebase service |
 |---|---|---|---|
-| 1 | Databricks Workspace Profile | `DOD_FE` | `DOD_FE` |
+| 1 | Databricks Workspace Profile | `EAST` | `EAST` |
 | 2 | Geometry Column | `geom` | `geom` |
 | 3 | ID Field (unique integer) | `objectid` | `objectid` |
 | 4 | SRID | `4326` | `4326` |
@@ -222,7 +242,7 @@ Open the service's FeatureServer URL and add `/0/query?where=1=1&returnCountOnly
 2. Add it to each new `.cdpk` (step 2).
 3. Upload it as an **update** and restart (step 3).
 
-**Verifying the download.** Each release file has a `.sha256` next to it. The same packages are also in [`cdpk/12.x`](cdpk/12.x) and [`cdpk/11.x`](cdpk/11.x).
+**Verifying the download.** Each release file has a `.sha256` next to it. The same packages are also in the project home under [`cdpk/12.x`](https://github.com/anandtrivedi/esri-customdatafeed/tree/main/cdpk/12.x) and [`cdpk/11.x`](https://github.com/anandtrivedi/esri-customdatafeed/tree/main/cdpk/11.x).
 
 Changing a credential works the same way.
 
@@ -332,7 +352,7 @@ Everything runs **on the ArcGIS Server host** (SSH in first), except registering
 
 ```bash
 # 0. Get the code onto the ArcGIS Server host (it carries the wizard + the provider source).
-git clone <this-repo-url> && cd esri-customdatafeed
+git clone https://github.com/anandtrivedi/esri-customdatafeed.git && cd esri-customdatafeed
 
 # 1. Run the guided wizard — as ROOT (recommended) or the arcgis user (NOT a plain user).
 sudo bash setup.sh          # opens a menu -> pick 5 (Full first-time setup): .env -> register -> publish
@@ -399,7 +419,7 @@ zip -r databricks-geospatial-provider.cdpk \
 <details>
 <summary><b>Rebuilding an 11.x package</b></summary>
 
-The prebuilt `cdpk/11.x/` package already covers **11.2 → 11.5+**. To rebuild for a custom version, start from the 12.x manifest (`cdconfig.json`) and: set `arcgisVersion` to **`11.2.0`** (the floor — registers across the whole 11.x line), keep the top-level `editingEnabled`, add `properties.hosts: false` + `properties.disableIdParam: true`, and add a `config/default.json` = `{}` file to the zip (the 11.x CDF runtime requires all three; 12.x auto-defaults them). Windows: `windows/build-cdpk.ps1 -ArcgisVersion 11.2` (plus the config/hosts additions). Register the version-matched package on each server — the 11.x manifest is for 11.x servers, the `12.x` package for 12.x.
+The prebuilt 11.x package already covers **11.2 → 11.5+**. To rebuild for a custom version, start from the 12.x manifest (`cdconfig.json`) and: set `arcgisVersion` to **`11.2.0`** (the floor — registers across the whole 11.x line), keep the top-level `editingEnabled`, add `properties.hosts: false` + `properties.disableIdParam: true`, and add a `config/default.json` = `{}` file to the zip (the 11.x CDF runtime requires all three; 12.x auto-defaults them). Windows: `windows/build-cdpk.ps1 -ArcgisVersion 11.2` (plus the config/hosts additions). Register the version-matched package on each server — the 11.x manifest is for 11.x servers, the `12.x` package for 12.x.
 
 </details>
 
@@ -744,7 +764,7 @@ Set in `init_user_param.sh`. Per-table settings are NOT here (they're per-servic
 <summary><b>Running the unit tests</b> (contributors)</summary>
 
 ```bash
-cd esri-customdatafeed/nodejs-provider && npm test   # 405 passing (mocha + chai)
+cd esri-customdatafeed/nodejs-provider && npm test   # mocha + chai + proxyquire
 ```
 Exercises the SQL builders, geometry handling, sanitization, and workspace resolver in isolation — not a live deployment.
 
@@ -754,4 +774,18 @@ Exercises the SQL builders, geometry handling, sanitization, and workspace resol
 
 ## License
 
-MIT
+Provided under the [Databricks License](LICENSE). Releases v1.2.4 and earlier, as published on the project home's
+GitHub Releases page, were published under the MIT License and stay under it. Later changes are under the
+Databricks License.
+
+Third-party packages (copyright lines are in [NOTICE](NOTICE)):
+
+| Package | Used for | License |
+|---|---|---|
+| `@databricks/sql` 1.12.0 | Databricks SQL warehouse queries | Apache 2.0 |
+| `pg` 8.x | Lakebase (PostgreSQL) queries and edits | MIT |
+| `dotenv` 16.x | Reading the package's `.env` | BSD 2-Clause |
+| `mocha`, `chai`, `proxyquire` | Unit tests only; not in the package | MIT |
+
+Their transitive dependencies, bundled in the `.cdpk`, are under the MIT, ISC, BSD, 0BSD and Apache 2.0 licenses.
+The provider runs in Esri's ArcGIS Custom Data Feeds runtime, which you install separately under Esri's terms.
