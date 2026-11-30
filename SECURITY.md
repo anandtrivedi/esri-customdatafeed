@@ -2,10 +2,15 @@
 
 ## Reporting a vulnerability
 
-Please email bugbounty@databricks.com to report any security vulnerabilities. We will acknowledge receipt of your
-vulnerability and strive to send you regular updates about our progress. If you're curious about the status of
-your disclosure please feel free to email us again. If you want to encrypt your disclosure email, you can use
-[this PGP key](https://keybase.io/arikfr/key.asc).
+Please report security vulnerabilities privately through GitHub: on the project home,
+[anandtrivedi/esri-customdatafeed](https://github.com/anandtrivedi/esri-customdatafeed), open the **Security** tab
+and choose **Report a vulnerability**
+([private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability)).
+Don't open a public issue. Include what you found, how to reproduce it and what it could affect. The maintainers
+will acknowledge the report and follow up in the advisory on a best-effort basis.
+
+This provider is a community project, not an official Databricks product, so Databricks' own support channels
+don't cover it.
 
 ## Supported versions
 
@@ -40,8 +45,8 @@ travel as query parameters (`$1`, `$2`). Geometry filters are built from numbers
 service's Max Record Count, and `returnIdsOnly` and `returnDistinctValues` have their own ceilings.
 
 **Writes.** Editing works only on Lakebase services published with `capabilities: "Query,Editing"`, on ArcGIS
-Server 12.0 or later. A service published with `editingEnabled: "false"` refuses edits. A service without that
-parameter (published by older versions) accepts them, so set it to `false` on every read-only Lakebase service.
+Server 12.0 or later, and only when the service's `editingEnabled` parameter is `true`. Any other value, including
+`-`, empty or a missing parameter, makes the service read-only: it refuses edits and advertises no editable fields.
 Edits run as the profile's identity, so Lakebase grants decide what they can change.
 
 **TLS.** Calls to the Databricks REST API verify certificates. Set `DATABRICKS_API_SSL_VERIFY=false` only behind a

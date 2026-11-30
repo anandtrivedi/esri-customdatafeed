@@ -9,7 +9,8 @@ usage:
   python3 scripts/sync-to-blogposts.py               # commit the copy to branch sync/<folder> in the local clone
   python3 scripts/sync-to-blogposts.py --push --pr   # also push the branch to your fork and open or update the PR
 
-Settings are in .blogpost-sync.json at the repo root. The copy comes from a git ref (default origin/main), so
+Settings are in .blogpost-sync.json at the repo root. "replace_sections" swaps a "## " section of a copied Markdown
+file for text that applies only to the blogposts copy (e.g. the SECURITY.md reporting contact). The copy comes from a git ref (default origin/main), so
 only committed and pushed files are published. Each run rebuilds the branch from upstream/main plus one commit,
 so the branch never drifts and you can run the script again whenever this repo changes.
 
@@ -105,6 +106,21 @@ def check(ref, files, cfg):
     return problems, suspects, images
 
 
+def replace_sections(target, cfg):
+    """Swap whole "## " sections in the copied files: {"FILE.md": {"## Heading": "new body"}}. Missing ones stop the sync."""
+    for name, sections in cfg.get('replace_sections', {}).items():
+        path = target / name
+        lines = path.read_text().splitlines(keepends=True)
+        for heading, body in sections.items():
+            starts = [i for i, l in enumerate(lines) if l.rstrip('\n') == heading]
+            if len(starts) != 1:
+                sys.exit(f'replace_sections: "{heading}" appears {len(starts)} times in {name}; expected once')
+            start = starts[0]
+            end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith('## ')), len(lines))
+            lines[start:end] = [heading + '\n', '\n', body.rstrip('\n') + '\n', '\n']
+        path.write_text(''.join(lines))
+
+
 def gh_login():
     return run('gh', 'api', 'user', '--jq', '.login', check=False)
 
@@ -163,6 +179,7 @@ def main():
                              capture_output=True, check=True).stdout
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         tar.extractall(target, filter='data')
+    replace_sections(target, cfg)
 
     owners = ' '.join(cfg['codeowners'])
     codeowners = clone / 'CODEOWNERS'

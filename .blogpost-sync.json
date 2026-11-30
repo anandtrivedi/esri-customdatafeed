@@ -4,7 +4,8 @@
   "fork": "anandtrivedi/databricks-blogposts",
   "blogposts_clone": "../databricks-blogposts",
   "codeowners": [
-    "@anandtrivedi"
+    "@anandtrivedi",
+    "@mjohns-databricks"
   ],
   "pr_title": "Databricks custom data feed provider for ArcGIS Enterprise",
   "blog_url": "",
@@ -52,5 +53,10 @@
     "\\b1\\.2\\.3\\.4\\b",
     "\\bep-example-[\\w-]+\\.database\\.[\\w-]+\\.cloud\\.databricks\\.com"
   ],
-  "skip_scan": []
+  "skip_scan": [],
+  "replace_sections": {
+    "SECURITY.md": {
+      "## Reporting a vulnerability": "Please email bugbounty@databricks.com to report any security vulnerabilities. We will acknowledge receipt of your\nvulnerability and strive to send you regular updates about our progress. If you're curious about the status of\nyour disclosure please feel free to email us again. If you want to encrypt your disclosure email, you can use\n[this PGP key](https://keybase.io/arikfr/key.asc)."
+    }
+  }
 }
